@@ -1,0 +1,51 @@
+# NetraSetu research config. Copy to config.local.yaml and edit paths there
+# (config.local.yaml is git-ignored and, if present, overrides this file).
+
+seed: 42
+
+# Root folder of each raw dataset, exactly as downloaded. A domain whose
+# root is empty or missing is skipped with a warning, so the pilot can start
+# with whatever is on disk. Expected layouts are listed in README.md.
+raw_roots:
+  eyepacs: ""      # contains trainLabels.csv and train/
+  aptos: ""        # contains train.csv and train_images/
+  idrid: ""        # the "B. Disease Grading" folder
+  messidor2: ""    # NetraSetu's ml-pipeline/datasets/Messidor-2 (has eval_manifest.csv)
+  ddr: ""          # the "DR_grading" folder
+  deepdrid: ""     # the "regular_fundus_images" folder
+
+# Optional per-dataset reader settings.
+reader_options:
+  idrid:
+    # IDRiD's Localization set ships the same 516 photos as Disease Grading
+    # (checked byte-identical on 5 files). Point this at its "1. Original Images"
+    # folder to fill images missing from the grading folder.
+    fallback_image_root: ""
+
+# Processed images, hashes and intermediate CSVs go here (git-ignored).
+work_dir: work
+
+# The frozen manifest (committed). Tests point this elsewhere.
+manifest_dir: data
+
+preprocess:
+  sizes: [512, 384]       # 512 for final runs, 384 for the Day 4-7 pilot
+  jpeg_quality: 95
+  workers: 4
+
+# EyePACS is far larger than the other five sets. Sample this many images
+# (whole patients, stratified by worst-eye grade) before preprocessing so
+# folds stay comparable and the laptop disk survives. null = keep all.
+eyepacs_max_images: 15000
+
+dedupe:
+  hamming_max: 4                # pHash bits; <= 4 counts as a near-duplicate
+  drop_label_conflicts: true    # drop every member of a cluster whose labels disagree
+
+split:
+  train: 0.60
+  cal: 0.20
+  test: 0.20
+  # Datasets with an official test split use it as test and divide the rest
+  # into train/cal with the train:cal ratio above.
+  use_official_test: true
