@@ -1,4 +1,4 @@
-"""Step 3: drop near-duplicates (pHash) within and across datasets.
+"""Step 3: drop near-duplicates (pHash candidates, confirmed by thumbnail correlation).
 
 Writes work/index_dedup.csv (all rows, with keep/drop_reason) and
 work/dup_clusters.csv (one row per duplicate cluster, for the paper).
@@ -30,7 +30,11 @@ def main() -> None:
                      keep_default_na=False)
     df["ok"] = df["ok"].astype(str).str.lower() == "true"
     df.loc[~df["ok"], "phash"] = ""
-    out, report = resolve_duplicates(df, int(dd["hamming_max"]), bool(dd["drop_label_conflicts"]))
+    from pathlib import Path
+    size = min(int(x) for x in cfg["preprocess"]["sizes"])
+    paths = [str(Path(cfg["work_dir"]) / r) if r else "" for r in df[f"path_{size}"]]
+    out, report = resolve_duplicates(df, int(dd["hamming_max"]), bool(dd["drop_label_conflicts"]),
+                                     confirm_paths=paths, min_corr=float(dd.get("min_corr", 0.95)))
     out.to_csv(work_path(cfg, "index_dedup.csv"), index=False)
     report.to_csv(work_path(cfg, "dup_clusters.csv"), index=False)
 

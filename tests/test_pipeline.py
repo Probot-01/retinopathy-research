@@ -111,3 +111,24 @@ def test_guard_detects_edited_manifest(pipeline, tmp_path):
     h.write_text((tmp / "data" / "manifest.sha256").read_text())
     with pytest.raises(RuntimeError, match="changed after it was frozen"):
         guard.load_split("train", path=man, hash_path=h)
+
+
+def test_different_eyes_not_chained(tmp_path):
+    """Same pHash but different vessel detail must not be linked (the chaining bug)."""
+    import cv2
+    import numpy as np
+    from netra import dedupe
+    rng = np.random.default_rng(0)
+    paths = []
+    for i in range(3):
+        img = np.zeros((256, 256, 3), np.uint8)
+        cv2.circle(img, (128, 128), 110, (40, 120, 200), -1)
+        noise = (rng.normal(0, 25, (256, 256)) * (img[:, :, 1] > 0)).astype(np.int16)
+        img[:, :, 1] = np.clip(img[:, :, 1].astype(np.int16) + noise, 0, 255).astype(np.uint8)
+        p = tmp_path / f"{i}.jpg"; cv2.imwrite(str(p), img); paths.append(str(p))
+    shifted = cv2.imread(paths[0]); cv2.imwrite(str(tmp_path / "dup.jpg"), cv2.resize(shifted, (300, 300)))
+    paths.append(str(tmp_path / "dup.jpg"))
+    conf = dedupe.thumbnail_confirm(paths, 0.8)
+    assert conf(0, 3) and not conf(0, 1) and not conf(1, 2)
+    ids = dedupe.cluster_duplicates(["0" * 16] * 4, 4, conf)
+    assert ids[0] == ids[3] and len(set(ids)) == 3

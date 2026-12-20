@@ -4,6 +4,13 @@ Two images are near-duplicates when their 64-bit pHashes differ in at most
 `hamming_max` bits. Candidate pairs come from the pigeonhole trick: with
 max distance d, splitting the hash into d+1 chunks guarantees that duplicates
 share at least one chunk exactly, so we only compare images inside a bucket.
+
+A 64-bit pHash alone is too coarse for fundus photos: the dark border and the
+round disc dominate the low frequencies, so unrelated photos often fall within
+4 bits and union-find chains them into giant mixed clusters (seen on real data:
+one cluster of 661 images spanning 3 datasets and all grades). So every candidate
+pair must also pass a pixel check (correlation of high-passed thumbnails, see
+thumbnail_confirm) before it is linked.
 """
 from __future__ import annotations
 
@@ -34,8 +41,9 @@ def _chunks(bits: str, n_chunks: int) -> list[str]:
     return [bits[i:i + size] for i in range(0, len(bits), size)]
 
 
-def cluster_duplicates(hashes: list[str], hamming_max: int) -> np.ndarray:
-    """Return a cluster id per image; images with no duplicate get their own id."""
+def cluster_duplicates(hashes: list[str], hamming_max: int, confirm=None) -> np.ndarray:
+    """Return a cluster id per image; images with no duplicate get their own id.
+    `confirm(a, b) -> bool`, if given, must accept a candidate pair before it is linked."""
     n = len(hashes)
     ints = [int(h, 16) for h in hashes]
     bits = [format(v, "064b") for v in ints]
@@ -50,12 +58,40 @@ def cluster_duplicates(hashes: list[str], hamming_max: int) -> np.ndarray:
             for a_idx in range(len(members)):
                 a = members[a_idx]
                 for b in members[a_idx + 1:]:
-                    if bin(ints[a] ^ ints[b]).count("1") <= hamming_max:
+                    if uf.find(a) == uf.find(b):
+                        continue
+                    if bin(ints[a] ^ ints[b]).count("1") <= hamming_max and (confirm is None or confirm(a, b)):
                         uf.union(a, b)
     return np.array([uf.find(i) for i in range(n)])
 
 
-def resolve_duplicates(df: pd.DataFrame, hamming_max: int, drop_label_conflicts: bool) -> tuple[pd.DataFrame, pd.DataFrame]:
+def thumbnail_confirm(paths: list[str], min_corr: float, size: int = 128):
+    """Build a confirm(a, b) on vessel-level detail, not the disc outline.
+
+    Each image becomes a size x size grayscale thumbnail, high-pass filtered
+    (minus a Gaussian blur, which removes the disc and illumination that every
+    fundus photo shares), restricted to the central disc, and standardised.
+    The same eye photographed twice keeps its vessel pattern (correlation near 1);
+    two different eyes correlate near 0.
+    """
+    import cv2
+    yy, xx = np.mgrid[:size, :size]
+    mask = ((yy - size / 2 + 0.5) ** 2 + (xx - size / 2 + 0.5) ** 2) <= (0.42 * size) ** 2
+    feats = np.zeros((len(paths), int(mask.sum())), dtype=np.float32)
+    for i, p in enumerate(paths):
+        img = cv2.imdecode(np.fromfile(p, dtype=np.uint8), cv2.IMREAD_COLOR)[:, :, 1]  # green channel
+        v = cv2.resize(img, (size, size), interpolation=cv2.INTER_AREA).astype(np.float32)
+        v = (v - cv2.GaussianBlur(v, (0, 0), size / 30))[mask]
+        feats[i] = (v - v.mean()) / (v.std() + 1e-6)
+
+    def confirm(a: int, b: int) -> bool:
+        return float(feats[a] @ feats[b]) / feats.shape[1] >= min_corr
+    return confirm
+
+
+def resolve_duplicates(df: pd.DataFrame, hamming_max: int, drop_label_conflicts: bool,
+                       confirm_paths: list[str] | None = None, min_corr: float = 0.8
+                       ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Mark which images to keep.
 
     Keep one image per duplicate cluster. If the cluster's grades disagree and
@@ -68,7 +104,10 @@ def resolve_duplicates(df: pd.DataFrame, hamming_max: int, drop_label_conflicts:
     df = df.copy()
     ok = df["phash"].fillna("").str.len() == 16
     df["dup_cluster"] = -1
-    df.loc[ok, "dup_cluster"] = cluster_duplicates(df.loc[ok, "phash"].tolist(), hamming_max)
+    confirm = None
+    if confirm_paths is not None:
+        confirm = thumbnail_confirm([p for p, k in zip(confirm_paths, ok) if k], min_corr)
+    df.loc[ok, "dup_cluster"] = cluster_duplicates(df.loc[ok, "phash"].tolist(), hamming_max, confirm)
     df["keep"] = ok
     df["drop_reason"] = np.where(ok, "", "unreadable image")
 

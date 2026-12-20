@@ -39,7 +39,8 @@ preprocess:
 eyepacs_max_images: 15000
 
 dedupe:
-  hamming_max: 4                # pHash bits; <= 4 counts as a near-duplicate
+  hamming_max: 4                # pHash bits; <= 4 makes a candidate pair
+  min_corr: 0.8                 # candidate kept only if high-passed thumbnails correlate >= this
   drop_label_conflicts: true    # drop every member of a cluster whose labels disagree
 
 split:
