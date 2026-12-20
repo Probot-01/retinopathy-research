@@ -1,10 +1,13 @@
 """Zip the preprocessed images that the frozen manifest uses, for upload to Google Drive.
 
-    python scripts/06_pack_for_colab.py            # -> work/gate1_images_384.zip
+    python scripts/06_pack_for_colab.py            # -> work/gate1_images_384.zip, work/gate1_code.zip
+
+The code zip is `git archive HEAD`, so commit data/manifest.csv before running this.
 """
 from __future__ import annotations
 
 import argparse
+import subprocess
 import zipfile
 from pathlib import Path
 
@@ -35,8 +38,14 @@ def main() -> None:
                 missing += 1
     if missing:
         raise SystemExit(f"{missing} images listed in the manifest are missing under {work}")
-    print(f"wrote {dst} ({dst.stat().st_size / 1e9:.2f} GB, {len(df)} images). Upload it to Google Drive "
-          "at MyDrive/netrasetu/.")
+    print(f"wrote {dst} ({dst.stat().st_size / 1e9:.2f} GB, {len(df)} images)")
+    repo = Path(__file__).resolve().parents[1]
+    code = (work / "gate1_code.zip").resolve()
+    subprocess.run(["git", "-C", str(repo), "archive", "--format=zip", "-o", str(code), "HEAD"], check=True)
+    head = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short", "HEAD"],
+                          check=True, capture_output=True, text=True).stdout.strip()
+    print(f"wrote {code} ({code.stat().st_size / 1e6:.2f} MB, git archive of {head})")
+    print("Upload both zips and colab/gate1.ipynb to Google Drive at MyDrive/netrasetu/.")
 
 
 if __name__ == "__main__":
