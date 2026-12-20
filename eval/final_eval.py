@@ -95,13 +95,16 @@ def gate1(cfg: dict) -> None:
             ok = v["fac"] <= g1["fac_limit"] and v["auto_clear"] >= g1["sanity_min_auto_clear"]
             sanity_rows.append({"fold": tgt, "rule": r, "temperature": t, "pass": ok, **v})
     sanity = pd.DataFrame(sanity_rows)
+    sanity_rules = list(g1.get("sanity_rules") or ["V1", "V2"])  # Amendment 2: V3 is reported only
+    sanity["gates"] = sanity["rule"].isin(sanity_rules)
     sanity.to_csv(RESULTS / "gate1_sanity.csv", index=False)
     (RESULTS / "gate1_fits.json").write_text(json.dumps(
         {k: {"temperature": v[0], **v[1]} for k, v in fitted.items()}, indent=2, default=float))
-    print(sanity[["fold", "rule", "fac", "auto_clear", "pass"]].to_string(index=False))
-    if not sanity["pass"].all():
+    print(sanity[["fold", "rule", "fac", "auto_clear", "pass", "gates"]].to_string(index=False))
+    if not sanity.loc[sanity["gates"], "pass"].all():
         log_access("gate1: sanity FAILED, target not evaluated")
-        raise SystemExit("Sanity condition failed on source test. Fix calibration before reading targets "
+        raise SystemExit(f"Sanity condition failed on source test for {', '.join(sanity_rules)}. "
+                         "Fix calibration before reading targets "
                          "(see gate1_sanity.csv in the results folder). No target number was computed.")
 
     # 2. target evaluation, whole target dataset, once
@@ -127,7 +130,14 @@ def gate1(cfg: dict) -> None:
           "Per rule: " + ", ".join(f"{k} {v}" for k, v in decisions.items()), "",
           "## False auto-clear on each unseen target (95% Clopper-Pearson)", "",
           table.join(extra.map(lambda x: f"{x:.0%}")).join(auc.map(lambda x: f"{x:.3f}")).to_markdown(), "",
-          "Sanity (source test) passed for every fold and rule: see gate1_sanity.csv in the results folder."]
+          "## Sanity (source test)", "",
+          f"The condition (FAC <= {g1['fac_limit']:.0%}, auto-clear >= {g1['sanity_min_auto_clear']:.0%}) "
+          f"gates {', '.join(sanity_rules)} and passed on every fold. Other rules are shown for reference "
+          "(Amendment 2 in PREREG_gate1.md). Full table: gate1_sanity.csv in the results folder.", "",
+          sanity.assign(FAC=sanity.fac.map(lambda x: f"{x:.1%}"),
+                        auto_clear=sanity.auto_clear.map(lambda x: f"{x:.0%}"))
+          .pivot(index="fold", columns="rule", values=["FAC", "auto_clear"])
+          .pipe(lambda d: d.set_axis([f"{a} {b}" for a, b in d.columns], axis=1)).to_markdown()]
     (RESULTS / "GATE1_result.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     log_access(f"gate1: targets evaluated, decision {overall}")
     print("\n".join(md))

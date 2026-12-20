@@ -72,5 +72,6 @@ gate1:
   v3_target_sens: 0.95
   fac_limit: 0.05
   sanity_min_auto_clear: 0.20
+  sanity_rules: [V1, V2]   # Amendment 2 (PREREG_gate1.md): V3 is FAC ~5% by construction
   runs_dir: runs/gate1      # checkpoints and cached logits (git-ignored)
   exclude_domains: [eyepacs, ddr]  # Amendment 1 (PREREG_gate1.md): deferred

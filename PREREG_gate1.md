@@ -72,3 +72,14 @@ The decision and the full results table are written to `GATE1_result.md`.
    lr 3e-4 with one-cycle schedule, weight decay 1e-5, dropout 0.3, 15 epochs of
    12,000 balanced draws, no early stopping, grade-4 class weight at least 1.5x grade 3.
 
+### Amendment 2 (2026-12-20, after the source-test sanity check, before any target number was computed)
+
+V3 picks its threshold for 95% referable sensitivity on the source `cal` split, so its
+expected FAC is 5% by construction. FAC <= 5% on source `test` therefore cannot be a
+pass/fail bar for V3: it was 5.9% to 6.9% on all 4 folds. V1 and V2, the two rules the
+decision uses, passed on every fold (FAC 0.9% to 2.4%, auto-clear 28% to 45%).
+The sanity condition now applies to V1 and V2 (`gate1.sanity_rules` in `config.yaml`).
+V3 stays a reported baseline, with its source-test FAC shown in `GATE1_result.md`
+next to the target table. No target data was read; `final_eval_log.txt` records the
+failed run.
+
