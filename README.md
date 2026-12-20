@@ -75,3 +75,14 @@ python -m pytest -q
 
 Builds tiny synthetic copies of all six layouts with planted duplicates, label
 conflicts, ungradable rows and two-eye patients, and checks the whole pipeline.
+
+## Gate 1 (Days 4-7)
+
+Protocol and decision rule: `PREREG_gate1.md` (EyePACS and DDR deferred by Amendment 1).
+
+1. Laptop: run scripts 01-04, then commit `data/manifest.csv` and `data/manifest.sha256`.
+2. Laptop: `python scripts/06_pack_for_colab.py`, then upload `work/gate1_images_384.zip` to `MyDrive/netrasetu/`.
+3. Colab (T4): open `colab/gate1.ipynb` and run it. `scripts/05_train_lodo.py --all` trains one model per
+   held-out dataset and resumes after a disconnect.
+4. `eval/final_eval.py --gate1` checks the sanity condition on source test splits first, then reads the
+   targets once and writes `GATE1_result.md`.

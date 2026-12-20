@@ -37,6 +37,9 @@ def load_config(path: str | Path | None = None) -> dict:
     cfg["work_dir"] = str(work if work.is_absolute() else (base_dir / work))
     man = Path(cfg.get("manifest_dir", "data"))
     cfg["manifest_dir"] = str(man if man.is_absolute() else (base_dir / man))
+    if "gate1" in cfg:
+        runs = Path(cfg["gate1"].get("runs_dir", "runs/gate1"))
+        cfg["gate1"]["runs_dir"] = str(runs if runs.is_absolute() else (base_dir / runs))
     return cfg
 
 

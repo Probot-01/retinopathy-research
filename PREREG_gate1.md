@@ -55,4 +55,20 @@ The decision and the full results table are written to `GATE1_result.md`.
 
 ## Amendments
 
-(none)
+### Amendment 1 (2026-12-20, before any model was trained)
+
+1. EyePACS and DDR are deferred to keep the first check fast (downloads not finished).
+   Gate 1 runs on 4 folds: APTOS, IDRiD, Messidor-2, DeepDRiD. EyePACS and DDR are
+   excluded from every source pool as well as from the targets
+   (`gate1.exclude_domains` in `config.yaml`). The decision rule is unchanged
+   (GO still needs FAC > 5% on >= 2 targets, or a CP lower bound > 5% on 1).
+   If the 4-fold result is NO-GO or WAIT, EyePACS and DDR are added and the full
+   6-fold result replaces this one; a 4-fold GO stands.
+2. Clarification of V2: APS is the randomised version of Romano, Sesia & Candes
+   (2020), with uniform draws from a fixed seed and the top-1 class always kept.
+   The deterministic variant was tried only on simulated data, where it
+   auto-cleared about 5% of cases, so it cannot pass the sanity condition.
+3. Fixed training settings (in `config.yaml`, `train:`): 384 px, batch 32, AdamW
+   lr 3e-4 with one-cycle schedule, weight decay 1e-5, dropout 0.3, 15 epochs of
+   12,000 balanced draws, no early stopping, grade-4 class weight at least 1.5x grade 3.
+

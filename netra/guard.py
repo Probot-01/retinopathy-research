@@ -59,3 +59,9 @@ def load_split(*splits: str, domains: list[str] | None = None, path: Path = MANI
     if domains is not None:
         df = df[df["domain"].isin(domains)]
     return df.reset_index(drop=True)
+
+
+def man_paths(cfg: dict) -> dict:
+    """Manifest and hash paths from a loaded config, for load_split(**man_paths(cfg))."""
+    d = Path(cfg["manifest_dir"])
+    return {"path": d / "manifest.csv", "hash_path": d / "manifest.sha256"}

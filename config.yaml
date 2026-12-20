@@ -49,3 +49,27 @@ split:
   # Datasets with an official test split use it as test and divide the rest
   # into train/cal with the train:cal ratio above.
   use_official_test: true
+
+# Gate 1 training (PREREG_gate1.md). Fixed before fold 1; do not tune per fold.
+train:
+  model: efficientnet_b0
+  img_size: 384
+  drop_rate: 0.3
+  lr: 3.0e-4
+  weight_decay: 1.0e-5
+  batch_size: 32
+  epochs: 15
+  samples_per_epoch: 12000   # balanced draws per epoch across source datasets
+  grade4_boost: 1.5          # grade-4 class weight >= 1.5 x grade-3 weight
+  workers: 4
+  pretrained: true          # ImageNet weights (tests set false)
+
+gate1:
+  v1_alpha_per_stratum: [0.30, 0.05]   # NetraSetu's shipped values
+  v1_referable_target_miss: 0.05
+  v2_alpha: 0.05
+  v3_target_sens: 0.95
+  fac_limit: 0.05
+  sanity_min_auto_clear: 0.20
+  runs_dir: runs/gate1      # checkpoints and cached logits (git-ignored)
+  exclude_domains: [eyepacs, ddr]  # Amendment 1 (PREREG_gate1.md): deferred
