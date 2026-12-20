@@ -41,7 +41,8 @@ def main() -> None:
     print(f"wrote {dst} ({dst.stat().st_size / 1e9:.2f} GB, {len(df)} images)")
     repo = Path(__file__).resolve().parents[1]
     code = (work / "gate1_code.zip").resolve()
-    subprocess.run(["git", "-C", str(repo), "archive", "--format=zip", "-o", str(code), "HEAD"], check=True)
+    # core.autocrlf=false keeps LF, so data/manifest.csv still matches its frozen sha256.
+    subprocess.run(["git", "-C", str(repo), "-c", "core.autocrlf=false", "archive", "--format=zip", "-o", str(code), "HEAD"], check=True)
     head = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short", "HEAD"],
                           check=True, capture_output=True, text=True).stdout.strip()
     print(f"wrote {code} ({code.stat().st_size / 1e6:.2f} MB, git archive of {head})")
